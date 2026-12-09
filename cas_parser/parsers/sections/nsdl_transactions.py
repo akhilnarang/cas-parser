@@ -37,7 +37,7 @@ from decimal import Decimal
 from typing import Any
 
 from cas_parser.models import CasTransaction
-from cas_parser.parsers.extractors.tables import clean_cell
+from cas_parser.parsers.extractors.tables import cell_candidates, clean_cell
 from cas_parser.parsers.utils.amounts import parse_decimal
 from cas_parser.parsers.utils.dates import parse_date
 from cas_parser.parsers.utils.isin import is_valid_isin
@@ -153,6 +153,30 @@ def _is_cdsl_txn_header(rows: list[list[str | None]]) -> int | None:
     return None
 
 
+# Section opener for the mutual-fund transaction block, which follows the demat
+# accounts. Its tables are RTA-shaped (Date | Transaction Details | Amount | ...)
+# and must not be read as continuations of the last demat account.
+_MF_SECTION_MARKER = "MUTUAL FUND FOLIOS"
+
+
+def _opens_mf_section(rows: list[list[str | None]]) -> bool:
+    """Return True if a table carries the ``MUTUAL FUND FOLIOS`` section header."""
+    return any(
+        cell and _MF_SECTION_MARKER in cell.upper() for row in rows for cell in row
+    )
+
+
+def _has_unknown_header(rows: list[list[str | None]]) -> bool:
+    """Return True for a table whose first row is a column header we don't read.
+
+    A genuine continuation table starts with a dated movement or an ``ISIN :``
+    anchor; a first row whose first cell is literally ``Date`` is a column header,
+    and since neither the NSDL nor CDSL header matched, it belongs to another
+    table shape (e.g. MF transactions) and must be skipped.
+    """
+    return bool(rows and rows[0]) and clean_cell(rows[0][0]).upper() == "DATE"
+
+
 def _row_isin(row: list[str | None]) -> str | None:
     """Return the ISIN if the row is an ``ISIN : <isin> ...`` anchor row."""
     for cell in row:
@@ -176,8 +200,8 @@ def _signed_quantity(credit: str, debit: str) -> Decimal | None:
 
 def _account_ref_in_table(rows: list[list[str | None]]) -> str | None:
     """Return the ``<dp_id>/<client_id>`` ref if a row opens an account block."""
-    for cell in (*row for row in rows):
-        if cell and (match := _ACCOUNT_HEADER_RE.search(cell)):
+    for cell in cell_candidates(rows):
+        if match := _ACCOUNT_HEADER_RE.search(cell):
             return f"{match.group('dp_id').strip()}/{match.group('client_id').strip()}"
     return None
 
@@ -401,6 +425,10 @@ def parse_transactions(pages: list[dict[str, Any]]) -> list[CasTransaction]:
             if opened is not None:
                 current_ref = opened
                 last_isin = None
+            elif _opens_mf_section(table):
+                # Demat accounts are done; MF transactions are not demat movements.
+                current_ref = None
+                last_isin = None
 
             if current_ref is None:
                 continue
@@ -423,7 +451,7 @@ def parse_transactions(pages: list[dict[str, Any]]) -> list[CasTransaction]:
                     len(header),
                 )
                 transactions.extend(rows)
-            else:
+            elif not _has_unknown_header(table):
                 # A continuation table (no header) of movement rows for the
                 # current account — try both shapes by column count.
                 rows, last_isin = _parse_continuation(table, current_ref, last_isin)

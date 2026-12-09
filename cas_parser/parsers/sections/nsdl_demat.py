@@ -37,7 +37,7 @@ from decimal import Decimal
 from typing import Any
 
 from cas_parser.models import AssetClass, DematAccount, DematHolding
-from cas_parser.parsers.extractors.tables import clean_cell
+from cas_parser.parsers.extractors.tables import cell_candidates, clean_cell
 from cas_parser.parsers.sections.demat import depository_from_dp_id
 from cas_parser.parsers.sections.legend import resolve_notes
 from cas_parser.parsers.sections.nsdl_legend import NOT_LISTED_MARKER
@@ -284,8 +284,8 @@ def _collect_account_headers(
 ) -> list[tuple[str, str, str]]:
     """Return ordered ``(dp_id, client_id, dp_name)`` account headers.
 
-    Headers are read from the one-cell account-header tables (where the DP NAME
-    extracts cleanly), in page order, and de-duplicated so an account appearing
+    Headers are read from the account-header tables (one cell, or one column in
+    the bilingual layout — see `cell_candidates`), in page order, and de-duplicated so an account appearing
     on multiple pages is registered once, in first-seen order. The page *text*
     interleaves the header with the account-holders column, so the cell form is
     the reliable source.
@@ -293,9 +293,9 @@ def _collect_account_headers(
     headers: list[tuple[str, str, str]] = []
     seen: set[tuple[str, str]] = set()
     tables = (*page.get("tables", []) for page in pages)
-    cells = (*row for table in tables for row in table)
+    cells = (*cell_candidates(table) for table in tables)
     for cell in cells:
-        if not cell or not (match := _ACCOUNT_HEADER_RE.search(cell)):
+        if not (match := _ACCOUNT_HEADER_RE.search(cell)):
             continue
         dp_id = match.group("dp_id").strip()
         client_id = match.group("client_id").strip()
@@ -385,8 +385,8 @@ def parse_demat_accounts(
 
 def _account_in_table(rows: list[list[str | None]]) -> str | None:
     """Return the ``<dp_id>/<client_id>`` ref if a row opens an account block."""
-    for cell in (*row for row in rows):
-        if cell and (match := _ACCOUNT_HEADER_RE.search(cell)):
+    for cell in cell_candidates(rows):
+        if match := _ACCOUNT_HEADER_RE.search(cell):
             return f"{match.group('dp_id').strip()}/{match.group('client_id').strip()}"
     return None
 

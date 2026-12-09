@@ -51,6 +51,19 @@ Flags:
 uv run cas-parser path/to/statement.pdf --raw-only -o raw.json
 ```
 
+### NSDL bilingual layout
+
+NSDL statements from late 2026 print every heading in English and Hindi using
+PDF **optional-content layers** (`ENGLISH` / `HINDI`) over a plain, unlayered
+English copy. pdfplumber ignores layer visibility, so the extractor drops
+characters inside layers (keeping the unlayered copy) and stores each layer's
+text separately in the raw page payload as `layer_text`. Both the older
+English-only layout and the bilingual layout are parsed. In the bilingual
+layout NSDL prints the PAN pre-masked, so `meta.pan` is empty.
+
+Don't "print to PDF" from a browser before parsing: re-rendering flattens the
+layers and the headings become unreadable. Use the PDF as NSDL sent it.
+
 ## Output schema
 
 `CasStatement` (see `cas_parser/models.py`):

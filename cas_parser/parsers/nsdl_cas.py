@@ -38,6 +38,14 @@ note-resolution helper.
 Text-layer note: the English headings extract cleanly; the Devanagari duplicate
 title comes out doubled ("NNaattiioonnaall ..."), so anchor on English only.
 
+Bilingual layout (late 2026): headings are drawn in ENGLISH/HINDI optional-content
+layers over an unlayered English copy. The extractor drops layered chars and keeps
+each layer's text in ``page["layer_text"]``; this coordinator strips the phantom
+blank first column the layout adds to most tables (``_compact_tables``), includes
+the page where transactions begin in the holdings range (the last account's
+holdings share it), and reads the statement period from the ENGLISH layer when the
+page text lacks it. The PAN is printed pre-masked, so ``meta.pan`` stays None.
+
 NPS note: this statement lists "National Pension System (N)" in the composition
 with a zero value and carries no NPS holdings table, so there is nothing to
 parse; the schema has no NPS container yet (see AGENTS.md "NPS").
@@ -49,6 +57,7 @@ from typing import Any
 
 from cas_parser.models import CasMeta, CasStatement
 from cas_parser.parsers.base import CasParser
+from cas_parser.parsers.extractors.tables import drop_leading_blank_columns
 from cas_parser.parsers.sections.nsdl_demat import parse_demat_accounts
 from cas_parser.parsers.sections.nsdl_legend import parse_legend
 from cas_parser.parsers.sections.nsdl_mf_folio import parse_mf_folios
@@ -66,6 +75,9 @@ from cas_parser.parsers.utils.dates import parse_date
 METADATA_MARKERS = (
     "NSDL-Consolidated Account Statement",  # /Title
     "NSDL-CAS Team",  # /Creator
+    # Bilingual layout (late 2026): /Title and /Subject are both "NSDL-CAS".
+    # Also a prefix of the older "NSDL-CAS Team", so it cannot cross-match CDSL.
+    "NSDL-CAS",
 )
 
 # Page-1 identifiers for this document. FALLBACK detect_source signal. The
@@ -87,15 +99,35 @@ _PERIOD_RE = re.compile(
     r"period from\s*(\d{2}-[A-Za-z]{3}-\d{4})\s*to\s*(\d{2}-[A-Za-z]{3}-\d{4})",
     re.IGNORECASE,
 )
-# "In the joint Names of\n<name>\n<name> (PAN..." / "In the Single Name of\n<name>"
+# "In the joint Names of\n<name> (PAN:...)" / "In the Single Name of\n<name> ..."
+# The bilingual layout prints a pre-masked PAN in brackets instead:
+# "<name> [AAXXXXXX0A]", so the name ends at either "(" or "[".
 _JOINT_NAME_RE = re.compile(
-    r"In the joint Names of\s*\n\s*(?P<name>.+?)\s*\(", re.IGNORECASE
+    r"In the joint Names of\s*\n\s*(?P<name>.+?)\s*[\(\[]", re.IGNORECASE
 )
 _SINGLE_NAME_RE = re.compile(
-    r"In the Single Name of\s*\n\s*(?P<name>.+?)\s*\(", re.IGNORECASE
+    r"In the Single Name of\s*\n\s*(?P<name>.+?)\s*[\(\[]", re.IGNORECASE
 )
 # PDF metadata "D:YYYYMMDDHHmmSS..." creation-date stamp.
 _PDF_DATE_RE = re.compile(r"D:(\d{4})(\d{2})(\d{2})")
+
+
+def _compact_tables(page: dict[str, Any]) -> dict[str, Any]:
+    """Return a page copy with phantom leading table columns removed.
+
+    The bilingual layout prefixes most tables with a phantom blank column; this
+    restores the column positions the section readers expect. Tables that are
+    blank throughout (layout boxes) are dropped. Older layouts have no such
+    columns and pass through unchanged.
+
+    Args:
+        page: A raw page payload.
+
+    Returns:
+        A shallow copy of the page with compacted tables.
+    """
+    tables = (drop_leading_blank_columns(table) for table in page.get("tables", []))
+    return {**page, "tables": [table for table in tables if any(table)]}
 
 
 class NsdlCasParser(CasParser):
@@ -118,7 +150,7 @@ class NsdlCasParser(CasParser):
         Returns:
             A populated `CasStatement` with reconciliation attached.
         """
-        pages: list[dict[str, Any]] = raw_data.get("pages", [])
+        pages = [_compact_tables(page) for page in raw_data.get("pages", [])]
         file_name = raw_data.get("file", "")
         metadata: dict[str, Any] = raw_data.get("metadata", {})
 
@@ -127,8 +159,11 @@ class NsdlCasParser(CasParser):
         txn_start = self._find_page(pages, _TRANSACTION_ANCHOR)
         # Holdings live before the transaction section; the front-matter summary
         # (account table + composition tables) is interleaved among them, so the
-        # summary reader scans all holdings pages.
-        holdings_pages = pages[:txn_start] if txn_start is not None else pages
+        # summary reader scans all holdings pages. The boundary page is included:
+        # in the bilingual layout the last account's holdings share a page with
+        # the first "Summary of Transactions" block (the readers key on table
+        # headers, so the transaction tables on that page are ignored).
+        holdings_pages = pages[: txn_start + 1] if txn_start is not None else pages
         txn_pages = self._transaction_pages(pages, txn_start)
 
         legend = parse_legend(pages)
@@ -204,9 +239,14 @@ class NsdlCasParser(CasParser):
             The populated `CasMeta`.
         """
         text = "\n".join(page.get("text", "") for page in pages[:3])
+        # The bilingual layout prints the period line only inside its ENGLISH
+        # optional-content layer, which the extractor keeps out of page text.
+        english_layer = "\n".join(
+            page.get("layer_text", {}).get("ENGLISH", "") for page in pages[:3]
+        )
 
         pan_match = _PAN_RE.search(text)
-        period_match = _PERIOD_RE.search(text)
+        period_match = _PERIOD_RE.search(text) or _PERIOD_RE.search(english_layer)
         name_match = _JOINT_NAME_RE.search(text) or _SINGLE_NAME_RE.search(text)
 
         start = end = None

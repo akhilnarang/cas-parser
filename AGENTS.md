@@ -70,8 +70,9 @@ The source is detected automatically, not passed by the caller
    survives garbled/encrypted text layers, so it is checked first. The NSDL
    `/Keywords` value lists both "NSDL" and "CDSL", so the markers are
    deliberately multi-word and issuer-specific
-   (`"NSDL-Consolidated Account Statement"`, `"NSDL-CAS Team"`,
-   `"Central Depository Services (India)"`) and must not cross-match.
+   (`"NSDL-Consolidated Account Statement"`, `"NSDL-CAS Team"`, `"NSDL-CAS"`
+   for the bilingual layout, `"Central Depository Services (India)"`) and must
+   not cross-match.
 2. **FALLBACK — page-1 issuer title.** Each parser declares `title_markers`,
    matched against the first page's text. Used only when the metadata does not
    resolve a single issuer. Anchor these on the English text; the Devanagari
@@ -191,3 +192,14 @@ Follow the skill at `.agents/skills/add-cas-parser/SKILL.md`. It walks through:
   once a real layout is captured. Until then, NPS holdings are not extracted.
 - **Devanagari extracts garbled.** Every heading is printed in English and Hindi;
   the Hindi text layer comes out as mojibake. Anchor only on the English strings.
+- **NSDL bilingual layout uses optional-content layers.** Since late 2026 the
+  NSDL CAS draws headings in `ENGLISH` and `HINDI` OCGs on top of an unlayered
+  English copy (legacy wording). pdfplumber ignores layer visibility, so the
+  extractor drops chars tagged `OC` (keeps lines/rects) and stores per-layer text
+  in `page["layer_text"]` (via PyMuPDF `get_texttrace`). Strings that exist only
+  in a layer — e.g. the statement-period line — must be read from
+  `layer_text["ENGLISH"]`. The layout also adds a phantom blank first column to
+  most tables (strip leading blank columns only — interior blank columns are
+  real), splits the account header down one column (use `cell_candidates`), and
+  pre-masks the PAN (`NAME [AAXXXXXX0A]`). Browser "print to PDF" flattens the
+  layers and makes the headings unrecoverable.
