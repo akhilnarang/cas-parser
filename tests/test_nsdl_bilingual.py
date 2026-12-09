@@ -22,7 +22,11 @@ from typing import Any
 
 import pytest
 
-from cas_parser.extractor import _outside_optional_content, layer_text_from_spans
+from cas_parser.extractor import (
+    TraceSpan,
+    _outside_optional_content,
+    layer_text_from_spans,
+)
 from cas_parser.parsers.extractors.tables import (
     cell_candidates,
     drop_leading_blank_columns,
@@ -147,11 +151,11 @@ def test_outside_optional_content() -> None:
 
 
 def test_layer_text_from_spans() -> None:
-    def span(text: str, layer: str, top: float) -> dict[str, Any]:
+    def span(text: str, layer: str, top: float) -> TraceSpan:
         return {
             "layer": layer,
             "bbox": (0.0, top, 10.0, top + 8),
-            "chars": [(ord(ch), 0, (0, 0), (0, 0, 0, 0)) for ch in text],
+            "chars": [(ord(ch), 0, (0.0, 0.0), (0.0, 0.0, 0.0, 0.0)) for ch in text],
         }
 
     spans = [

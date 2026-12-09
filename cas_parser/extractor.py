@@ -12,7 +12,7 @@ CAS-specific parsing and normalization live under cas_parser/parsers/.
 
 import io
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TypedDict
 
 lazy import pdfplumber
 lazy import pymupdf
@@ -160,8 +160,23 @@ def _outside_optional_content(obj: dict[str, Any]) -> bool:
 # different lines when rebuilding layer text.
 _LINE_TOLERANCE = 2.0
 
+type _Point = tuple[float, float]
+type _Rect = tuple[float, float, float, float]
 
-def layer_text_from_spans(spans: list[dict[str, Any]]) -> dict[str, str]:
+
+class TraceSpan(TypedDict):
+    """The fields of a PyMuPDF ``page.get_texttrace()`` span that we read.
+
+    The real span carries more keys (font, color, opacity, ...); only these are
+    used to rebuild per-layer text.
+    """
+
+    layer: str  # optional-content layer name; "" for unlayered content
+    bbox: _Rect
+    chars: list[tuple[int, int, _Point, _Rect]]  # (unicode, glyph, origin, bbox)
+
+
+def layer_text_from_spans(spans: list[TraceSpan]) -> dict[str, str]:
     """Rebuild per-layer text from PyMuPDF text-trace spans.
 
     Optional-content characters are dropped from the main page text (see
@@ -181,10 +196,10 @@ def layer_text_from_spans(spans: list[dict[str, Any]]) -> dict[str, str]:
     lines: dict[str, list[list[str]]] = {}
     last_top: dict[str, float] = {}
     for span in spans:
-        layer = span.get("layer") or ""
+        layer = span["layer"]
         if not layer:
             continue
-        text = "".join(chr(char[0]) for char in span.get("chars", ()))
+        text = "".join(chr(char[0]) for char in span["chars"])
         if not text.strip():
             continue
         top = float(span["bbox"][1])
@@ -253,6 +268,7 @@ def extract_raw_pdf(pdf_path: Path, passwords: list[str] | None) -> dict[str, An
 
 __all__ = [
     "PreparedPdf",
+    "TraceSpan",
     "extract_raw_pdf",
     "is_pdf_encrypted",
     "layer_text_from_spans",
