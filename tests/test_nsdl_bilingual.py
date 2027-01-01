@@ -120,6 +120,63 @@ def test_bilingual_layout_parses_like_original(raw: dict[str, Any]) -> None:
     assert all(scope.ok for scope in recon.holdings)
 
 
+def test_fund_table_and_headerless_balance_table_are_read(raw: dict[str, Any]) -> None:
+    payload = _bilingualize(raw)
+    header = ["ISIN", "ISIN Description", "No. of\nUnits", "NAV\nin `", "Value\nin `"]
+    payload["pages"][2]["tables"].append(
+        [
+            [None, "Mutual Funds (M)", None, None, None, None],
+            [None, *header],
+            [None, "INF000C01EF8", "EXAMPLE LIQUID ETF", "25", "40.00", "1,000.00"],
+            [None, "Sub Total", None, None, None, "1,000.00"],
+        ]
+    )
+    # A continuation page: no column header, and a blank column after the ISIN.
+    nil = "0.000\n0.000\n0.000"
+    fund = ["INF000C01EF8", "", "EXAMPLE FUND", "3.500\n1.500\n0.000", nil]
+    sgb = ["IN0000000011", "", "GOI#2.50% SGB\nSERIES 1", "2.000\n2.000\n0.000", nil]
+    payload["pages"][3]["tables"].append(
+        [
+            [*fund, "2.000\n0.000\n0.000", "100.00", "350.00"],
+            [*sgb, nil, "6,000.00", "12,000.00"],
+        ]
+    )
+
+    before = NsdlCasParser().parse(_bilingualize(raw)).accounts
+    after = NsdlCasParser().parse(payload).accounts
+    added = [
+        [
+            (h.isin, h.asset_class, h.name, *map(str, (h.quantity, h.price, h.value)))
+            for h in new.holdings[len(old.holdings) :]
+        ]
+        for old, new in zip(before, after, strict=True)
+    ]
+    assert added == [
+        [
+            ("INF000C01EF8", "etf", "EXAMPLE LIQUID ETF", "25", "40.00", "1000.00"),
+        ],
+        [
+            (
+                "INF000C01EF8",
+                "mutual_fund",
+                "EXAMPLE FUND",
+                "3.500",
+                "100.00",
+                "350.00",
+            ),
+            (
+                "IN0000000011",
+                "sgb",
+                "GOI#2.50% SGB SERIES 1",
+                "2.000",
+                "6000.00",
+                "12000.00",
+            ),
+        ],
+        [],
+    ]
+
+
 def test_drop_leading_blank_columns() -> None:
     table = [[None, "A", "", "C"], ["  ", "1", None, "3"]]
     # Only the leading blank column goes; the interior blank column stays.

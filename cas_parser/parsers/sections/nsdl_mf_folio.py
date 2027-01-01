@@ -15,8 +15,8 @@ under one folio whose ``total_value`` is the sum of those values. A ``Sub Total`
 "Folio No. / AMC NAME" KYC table, where each cell is ``<folio>\\n<AMC name>``.
 
 Note: the MF folio table is distinct from the "Mutual Funds (M)" demat
-sub-section (units of MF schemes held in *demat* form), which is a seven-column
-balance table read by :mod:`cas_parser.parsers.sections.nsdl_demat`.
+sub-section (units of MF schemes held in *demat* form), which is read by
+:mod:`cas_parser.parsers.sections.nsdl_demat`.
 """
 
 import re

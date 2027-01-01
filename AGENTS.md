@@ -201,5 +201,7 @@ Follow the skill at `.agents/skills/add-cas-parser/SKILL.md`. It walks through:
   `layer_text["ENGLISH"]`. The layout also adds a phantom blank first column to
   most tables (strip leading blank columns only — interior blank columns are
   real), splits the account header down one column (use `cell_candidates`), and
-  pre-masks the PAN (`NAME [AAXXXXXX0A]`). Browser "print to PDF" flattens the
+  pre-masks the PAN (`NAME [AAXXXXXX0A]`). A CDSL balance table that continues on
+  a new page can lose its column header and gain a blank second column; its rows
+  are found by their three balance cells. Browser "print to PDF" flattens the
   layers and makes the headings unrecoverable.
