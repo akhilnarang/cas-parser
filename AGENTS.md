@@ -22,6 +22,8 @@ Primary goals:
 - `cas_parser/extractor.py` — source-agnostic raw PDF extraction (encryption
   detect/decrypt with multi-candidate passwords, page text/words/tables,
   metadata).
+- `cas_parser/page_objects.py` — characters and lines read with PyMuPDF, in the form
+  that pdfplumber needs (faster than pdfminer).
 - `cas_parser/models.py` — Pydantic models: `CasStatement` (root), `CasMeta`,
   `DematAccount`/`DematHolding`, `MfFolio`/`MfScheme`, `CasTransaction`,
   `CasSummary`, `CasReconciliation`.
@@ -195,7 +197,7 @@ Follow the skill at `.agents/skills/add-cas-parser/SKILL.md`. It walks through:
 - **NSDL bilingual layout uses optional-content layers.** Since late 2026 the
   NSDL CAS draws headings in `ENGLISH` and `HINDI` OCGs on top of an unlayered
   English copy (legacy wording). pdfplumber ignores layer visibility, so the
-  extractor drops chars tagged `OC` (keeps lines/rects) and stores per-layer text
+  extractor drops chars that have a layer (keeps lines) and stores per-layer text
   in `page["layer_text"]` (via PyMuPDF `get_texttrace`). Strings that exist only
   in a layer — e.g. the statement-period line — must be read from
   `layer_text["ENGLISH"]`. The layout also adds a phantom blank first column to
