@@ -25,7 +25,17 @@ quantity is the **Current Balance** — the first line of the third column — s
 ``quantity * price`` reproduces the printed value even when units are pledged or
 earmarked. The SECURITY cell wraps and uses the ``#`` AMC/separator convention.
 
-Both layouts attribute holdings to the account whose header cell most recently
+A table that continues on a new page can have no column header. It can also have a
+blank column between ISIN and SECURITY. Its rows are found by the three balance
+cells.
+
+NSDL Demat Account (five-column fund table)
+-------------------------------------------
+::
+
+    ISIN | ISIN Description | No. of Units | NAV in ` | Value in `
+
+All layouts attribute holdings to the account whose header cell most recently
 appeared (``<NSDL|CDSL> Demat Account\\n<DP NAME>\\nDP ID: <id> Client ID:
 <id>``), and each account closes at its ``Total`` row. Per-account reported
 totals come from the front-matter account-summary table, keyed by
@@ -41,7 +51,7 @@ from cas_parser.parsers.extractors.tables import cell_candidates, clean_cell
 from cas_parser.parsers.sections.demat import depository_from_dp_id
 from cas_parser.parsers.sections.legend import resolve_notes
 from cas_parser.parsers.sections.nsdl_legend import NOT_LISTED_MARKER
-from cas_parser.parsers.utils.amounts import parse_decimal
+from cas_parser.parsers.utils.amounts import NUMBER_RE, parse_decimal
 from cas_parser.parsers.utils.isin import find_isin, infer_asset_class
 
 # "<NSDL|CDSL> Demat Account\n<DP NAME>\nDP ID: <id> Client ID: <id>" — the
@@ -150,6 +160,57 @@ def _cdsl_header_index(rows: list[list[str | None]]) -> int | None:
     ):
         return index
     return None
+
+
+def _nsdl_fund_header_index(rows: list[list[str | None]]) -> int | None:
+    """Return the header-row index for a five-column NSDL fund table, else None.
+
+    The MF folio table also has an ``ISIN Description`` column. Its ``Folio No.``
+    column tells the two apart.
+
+    Args:
+        rows: Raw table rows.
+
+    Returns:
+        The header-row index, or None for any other table.
+    """
+    index = _header_row_index(rows)
+    if index is None:
+        return None
+    joined = " ".join(clean_cell(cell).upper() for cell in rows[index])
+    if "ISIN DESCRIPTION" in joined and "NAV" in joined and "FOLIO NO" not in joined:
+        return index
+    return None
+
+
+def _is_balance_cell(cell: str | None) -> bool:
+    """Return True for a cell with three numbers, one on each line."""
+    lines = (cell or "").split("\n")
+    return len(lines) == 3 and all(NUMBER_RE.fullmatch(line.strip()) for line in lines)
+
+
+def _cdsl_continuation_rows(
+    rows: list[list[str | None]],
+) -> list[list[str | None]]:
+    """Return the CDSL balance rows of a table that has no column header.
+
+    Three adjacent balance cells occur only in the CDSL balance table. They fix
+    the position of the other columns, so a blank column before them is harmless.
+
+    Args:
+        rows: Raw table rows.
+
+    Returns:
+        The balance rows in the seven-column order. Other rows are left out.
+    """
+    found: list[list[str | None]] = []
+    for row in rows:
+        for start in range(2, len(row) - 4):
+            if all(_is_balance_cell(cell) for cell in row[start : start + 3]):
+                name = next((cell for cell in row[1:start] if clean_cell(cell)), None)
+                found.append([row[0], name, *row[start : start + 5]])
+                break
+    return found
 
 
 def _first_line(cell: str | None) -> str:
@@ -314,7 +375,7 @@ def parse_demat_accounts(
 ) -> list[DematAccount]:
     """Parse demat accounts and holdings from the NSDL holdings section.
 
-    Both the NSDL six-column and CDSL seven-column holding tables are read.
+    The NSDL equity and fund tables and the CDSL balance table are read.
     Holdings are attributed to the account whose header cell most recently
     appeared in page order (tracked across pages, so a table continuing onto the
     next page stays with its account). Per-account reported totals are taken from
@@ -371,14 +432,24 @@ def parse_demat_accounts(
             if maybe_class is not None:
                 section_class = maybe_class
 
+            if current is None:
+                continue
             nsdl_index = _nsdl_header_index(table)
+            fund_index = _nsdl_fund_header_index(table)
             cdsl_index = _cdsl_header_index(table)
-            if nsdl_index is not None and current is not None:
+            if nsdl_index is not None:
                 _append_nsdl_rows(current, table[nsdl_index + 1 :], legend)
-            elif cdsl_index is not None and current is not None:
-                _append_cdsl_rows(
-                    current, table[cdsl_index + 1 :], section_class, legend
+            elif fund_index is not None:
+                # The fund table is the equity table without the face value.
+                rows = [[*row[:2], None, *row[2:]] for row in table[fund_index + 1 :]]
+                _append_nsdl_rows(current, rows, legend)
+            else:
+                rows = (
+                    table[cdsl_index + 1 :]
+                    if cdsl_index is not None
+                    else _cdsl_continuation_rows(table)
                 )
+                _append_cdsl_rows(current, rows, section_class, legend)
 
     return accounts
 

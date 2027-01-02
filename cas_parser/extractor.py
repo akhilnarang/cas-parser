@@ -5,18 +5,20 @@ This module is intentionally source-agnostic. It only handles:
   protected — the password is the holder's PAN),
 - metadata extraction,
 - page-level text/word/table extraction,
-- dropping optional-content (layer) characters — see `_outside_optional_content`.
+- dropping optional-content (layer) characters — see `page_objects.use_trace`.
 
 CAS-specific parsing and normalization live under cas_parser/parsers/.
 """
 
 import io
 from pathlib import Path
-from typing import Any, NamedTuple, TypedDict
+from typing import Any, NamedTuple
 
 lazy import pdfplumber
 lazy import pymupdf
 lazy from pypdf import PdfReader, PdfWriter
+
+lazy from cas_parser.page_objects import TraceSpan, trace_pages, use_trace
 
 
 def metadata_from_pypdf(reader: PdfReader) -> dict[str, str]:
@@ -129,58 +131,16 @@ def prepare_pdf_bytes_if_encrypted(
     )
 
 
-# Marked-content tag pdfplumber assigns to objects drawn inside a
-# ``/OC ... BDC`` block, i.e. optional content belonging to a layer (OCG).
-_OPTIONAL_CONTENT_TAG = "OC"
-
-
-def _outside_optional_content(obj: dict[str, Any]) -> bool:
-    """Keep every object except characters drawn inside an optional-content layer.
-
-    Bilingual NSDL statements (from late 2026) draw each heading three times: a
-    plain, unlayered English copy (in the legacy wording) plus copies inside
-    ``ENGLISH`` and ``HINDI`` optional-content groups, of which a viewer shows only
-    one. pdfplumber ignores layer visibility, so the copies overlap and extract as
-    interleaved text. Dropping layered *characters* keeps the unlayered copy;
-    layered lines/rects are kept so table geometry is unaffected. PDFs without
-    optional content are unaffected.
-
-    Args:
-        obj: A pdfplumber layout object dict.
-
-    Returns:
-        False for a character inside optional content, else True.
-    """
-    return not (
-        obj.get("object_type") == "char" and obj.get("tag") == _OPTIONAL_CONTENT_TAG
-    )
-
-
 # Two spans whose top edges differ by more than this (PDF points) are on
 # different lines when rebuilding layer text.
 _LINE_TOLERANCE = 2.0
-
-type _Point = tuple[float, float]
-type _Rect = tuple[float, float, float, float]
-
-
-class TraceSpan(TypedDict):
-    """The fields of a PyMuPDF ``page.get_texttrace()`` span that we read.
-
-    The real span carries more keys (font, color, opacity, ...); only these are
-    used to rebuild per-layer text.
-    """
-
-    layer: str  # optional-content layer name; "" for unlayered content
-    bbox: _Rect
-    chars: list[tuple[int, int, _Point, _Rect]]  # (unicode, glyph, origin, bbox)
 
 
 def layer_text_from_spans(spans: list[TraceSpan]) -> dict[str, str]:
     """Rebuild per-layer text from PyMuPDF text-trace spans.
 
     Optional-content characters are dropped from the main page text (see
-    `_outside_optional_content`); some strings exist *only* inside a layer (e.g.
+    `page_objects.use_trace`); some strings exist *only* inside a layer (e.g.
     the bilingual NSDL statement-period line), so each layer's text is kept
     separately. Spans are taken in content-stream order, joined with a space on
     the same line and a newline when the top edge moves.
@@ -248,18 +208,18 @@ def extract_raw_pdf(pdf_path: Path, passwords: list[str] | None) -> dict[str, An
         document["page_count"] = len(plumber_doc.pages)
         document["metadata"]["pymupdf"] = fitz_doc.metadata
 
-        for page_index, raw_page in enumerate(plumber_doc.pages):
-            page = raw_page.filter(_outside_optional_content)
-            layer_text = layer_text_from_spans(fitz_doc[page_index].get_texttrace())
+        traces = trace_pages(fitz_doc)
+        for page, (spans, drawings) in zip(plumber_doc.pages, traces, strict=True):
+            use_trace(page, spans, drawings)
             document["pages"].append(
                 {
-                    "page_number": page_index + 1,
+                    "page_number": page.page_number,
                     "width": page.width,
                     "height": page.height,
                     "text": page.extract_text() or "",
                     "words": page.extract_words() or [],
                     "tables": page.extract_tables() or [],
-                    "layer_text": layer_text,
+                    "layer_text": layer_text_from_spans(spans),
                 }
             )
 
@@ -268,7 +228,6 @@ def extract_raw_pdf(pdf_path: Path, passwords: list[str] | None) -> dict[str, An
 
 __all__ = [
     "PreparedPdf",
-    "TraceSpan",
     "extract_raw_pdf",
     "is_pdf_encrypted",
     "layer_text_from_spans",

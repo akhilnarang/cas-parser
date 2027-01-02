@@ -1,0 +1,56 @@
+{
+  "file": "nsdl_sample.pdf",
+  "meta": {"source": "nsdl", "investor_name": "JANE Q EXAMPLE", "pan": "ABCDE1234F", "statement_period_start": "2026-03-01", "statement_period_end": "2026-03-31", "generated_on": "2026-04-17"},
+  "accounts": [
+    {
+      "depository": "NSDL", "dp_id": "IN300000", "client_id": "10000001", "dp_name": "EXAMPLE NSDL DEPOSITORY PARTICIPANT", "total_value": "3000.00",
+      "holdings": [
+        {"name": "EXAMPLE ALPHA LIMITED", "isin": "INE000A01012", "asset_class": "equity", "quantity": "10", "price": "100.00", "value": "1000.00", "flags": [], "notes": null},
+        {"name": "EXAMPLE BETA UNLISTED LIMITED", "isin": "INE000B01010", "asset_class": "equity", "quantity": "200", "price": "10.00", "value": "2000.00", "flags": ["NOT LISTED"], "notes": "Not listed on a stock exchange; face value considered for valuation"}
+      ]
+    },
+    {
+      "depository": "CDSL", "dp_id": "12000000", "client_id": "20000001", "dp_name": "EXAMPLE CDSL DEPOSITORY PARTICIPANT", "total_value": "2000.00",
+      "holdings": [
+        {"name": "EXAMPLE GAMMA LIMITED#NEW EQUITY SHARES WITH FACE VALUE RS. 2/- AFTER SUB DIVISION", "isin": "INE000C01018", "asset_class": "equity", "quantity": "20.000", "price": "100.00", "value": "2000.00", "flags": [], "notes": null}
+      ]
+    },
+    {
+      "depository": "NSDL", "dp_id": "IN300001", "client_id": "10000002", "dp_name": "EXAMPLE NSDL DEPOSITORY PARTICIPANT", "total_value": "5000.00",
+      "holdings": [
+        {"name": "EXAMPLE DELTA LIMITED", "isin": "INE000D01016", "asset_class": "equity", "quantity": "50", "price": "100.00", "value": "5000.00", "flags": [], "notes": null}
+      ]
+    }
+  ],
+  "folios": [
+    {
+      "folio_number": "70000001", "amc": "Example One Mutual Fund", "total_value": "4000.00",
+      "schemes": [
+        {"scheme_name": "Example One Mutual Fund Growth Direct Plan", "isin": "INF000A01AB9", "units": "100.000", "nav": "40.0000", "value": "4000.00", "cost": "3500.00", "flags": [], "notes": null}
+      ]
+    },
+    {
+      "folio_number": "70000002", "amc": "Example Two Mutual Fund", "total_value": "6000.00",
+      "schemes": [
+        {"scheme_name": "Example Two Mutual Fund Growth Direct Plan", "isin": "INF000B01CD9", "units": "120.000", "nav": "50.0000", "value": "6000.00", "cost": "5400.00", "flags": [], "notes": null}
+      ]
+    }
+  ],
+  "transactions": [
+    {"scope": "demat", "source_ref": "IN300000/10000001", "date": "2026-03-05", "description": "By CM EXAMPLE SECURITIES LIMITED, T+1 NORMAL / 2026043 / Standing Instruction to receive credit", "isin": "INE000A01012", "transaction_type": "Receipt", "quantity": "5", "units": null, "nav": null, "amount": null, "reference": "81000000000001"},
+    {"scope": "demat", "source_ref": "12000000/20000001", "date": "2026-03-04", "description": "PAYOUT-CR CM M00001 TM/CP 10001 SETT 1200000000001", "isin": "INE000C01018", "transaction_type": "Payout", "quantity": "5.000", "units": null, "nav": null, "amount": null, "reference": "1200000000001"},
+    {"scope": "demat", "source_ref": "12000000/20000001", "date": "2026-03-10", "description": "NSEDR SE:1200000000002 CM:M00001 1200000000000061", "isin": "INE000C01018", "transaction_type": "NSE Clearing House", "quantity": "-5.000", "units": null, "nav": null, "amount": null, "reference": "1200000000000061"}
+  ],
+  "summary": {"asset_class_totals": {"Equities": "10000.00", "Mutual Fund Folios": "10000.00"}, "grand_total": "20000.00"},
+  "legend": {"E": "Asset class - Equities", "M": "Asset class - Mutual Funds", "G": "Asset class - Government Securities", "SGB": "Asset class - Sovereign Gold Bonds", "F": "Asset class - Mutual Fund Folios", "N": "Asset class - National Pension System", "NOT LISTED": "Not listed on a stock exchange; face value considered for valuation"},
+  "reconciliation": {
+    "portfolio_delta": "0.00", "portfolio_ok": true, "warnings": [],
+    "holdings": [
+      {"scope": "IN300000/10000001", "reported_total": "3000.00", "computed_total": "3000.00", "delta": "0.00", "incomplete": false, "ok": true},
+      {"scope": "12000000/20000001", "reported_total": "2000.00", "computed_total": "2000.00", "delta": "0.00", "incomplete": false, "ok": true},
+      {"scope": "IN300001/10000002", "reported_total": "5000.00", "computed_total": "5000.00", "delta": "0.00", "incomplete": false, "ok": true},
+      {"scope": "70000001", "reported_total": "4000.00", "computed_total": "4000.00", "delta": "0.00", "incomplete": false, "ok": true},
+      {"scope": "70000002", "reported_total": "6000.00", "computed_total": "6000.00", "delta": "0.00", "incomplete": false, "ok": true}
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "file": "synthetic_cdsl.pdf",
+  "meta": {"source": "cdsl", "investor_name": "JANE Q EXAMPLE", "pan": "ABCDE1234F", "statement_period_start": "2026-04-01", "statement_period_end": "2026-04-30", "generated_on": "2026-05-09"},
+  "accounts": [
+    {
+      "depository": "CDSL", "dp_id": "12345678", "client_id": "11111111", "dp_name": "EXAMPLE BROKING ALPHA LIMITED", "total_value": "3000.00",
+      "holdings": [
+        {"name": "EXAMPLE ALPHA EQUITY SHARES", "isin": "INE000A01012", "asset_class": "equity", "quantity": "8.000", "price": "125.000", "value": "1000.00", "flags": [], "notes": null},
+        {"name": "EXAMPLE BETA EQUITY SHARES", "isin": "INE000B01028", "asset_class": "equity", "quantity": "5.000", "price": "400.000", "value": "2000.00", "flags": [], "notes": null}
+      ]
+    },
+    {
+      "depository": "CDSL", "dp_id": "12345678", "client_id": "22222222", "dp_name": "EXAMPLE BROKING BETA LIMITED", "total_value": "13000.00",
+      "holdings": [
+        {"name": "EXAMPLE GAMMA EQUITY SHARES", "isin": "INE000C01034", "asset_class": "equity", "quantity": "20.000", "price": "200.000", "value": "4000.00", "flags": [], "notes": null},
+        {"name": "EXAMPLE DELTA EQUITY SHARES", "isin": "INE000D01040", "asset_class": "equity", "quantity": "10.000", "price": "500.000", "value": "5000.00", "flags": [], "notes": null},
+        {"name": "EXAMPLE AMC LTD#EXAMPLE MF-EXAMPLE NIFTY 50 ETF", "isin": "INF000E01EF4", "asset_class": "etf", "quantity": "40.000", "price": "100.000", "value": "4000.00", "flags": [], "notes": null},
+        {"name": "ZENITH ASSET MANAGEMENT CO LTD#ZENITH MUTUAL FUND- ZENITH NIFTY MICROCAP 250 INDEX FUND-DIRECT-GROWTH", "isin": "INF00ZENITH6", "asset_class": "mutual_fund", "quantity": "0", "price": "0.000", "value": "0.00", "flags": ["!!"], "notes": "Unlisted security"}
+      ]
+    }
+  ],
+  "folios": [
+    {
+      "folio_number": "10000001", "amc": "Example One Mutual Fund", "total_value": "6000.00",
+      "schemes": [
+        {"scheme_name": "Example One Index Fund - Direct Plan - Growth", "isin": "INF000A01AB9", "units": "100.000", "nav": "60.0000", "value": "6000.00", "cost": "5500.00", "flags": [], "notes": null}
+      ]
+    },
+    {
+      "folio_number": "10000002", "amc": "Example Two Mutual Fund", "total_value": "7000.00",
+      "schemes": [
+        {"scheme_name": "Example Two Flexi Cap Fund - Direct Plan Growth", "isin": "INF000B01CD9", "units": "200.000", "nav": "35.0000", "value": "7000.00", "cost": "7500.00", "flags": [], "notes": null}
+      ]
+    }
+  ],
+  "transactions": [
+    {"scope": "demat", "source_ref": "12345678/11111111", "date": "2026-04-02", "description": "PAYOUT-CR CM M99001 TM/CP 90111 SETT", "isin": "INE000A01012", "transaction_type": "Payout", "quantity": "10.000", "units": null, "nav": null, "amount": null, "reference": "M99001"},
+    {"scope": "demat", "source_ref": "12345678/11111111", "date": "2026-04-09", "description": "EP-DR Txn:55501234 CtBo:1208340000099999", "isin": "INE000A01012", "transaction_type": "Early Pay-in", "quantity": "-2.000", "units": null, "nav": null, "amount": null, "reference": "55501234"},
+    {"scope": "demat", "source_ref": "12345678/11111111", "date": "2026-04-07", "description": "INTDEP-CR 77012345 CTRBO IN001002", "isin": "INE000B01028", "transaction_type": "Inter-Depository Transfer", "quantity": "5.000", "units": null, "nav": null, "amount": null, "reference": "77012345"},
+    {"scope": "demat", "source_ref": "12345678/22222222", "date": "2026-04-03", "description": "PAYOUT-CR CM M99002 TM/CP 90222 SETT", "isin": "INE000C01034", "transaction_type": "Payout", "quantity": "20.000", "units": null, "nav": null, "amount": null, "reference": "M99002"},
+    {"scope": "demat", "source_ref": "12345678/22222222", "date": "2026-04-05", "description": "BSECH-CR 88033445 CTRBO IN003004", "isin": "INE000C01034", "transaction_type": "BSE Clearing House", "quantity": "3.000", "units": null, "nav": null, "amount": null, "reference": "88033445"},
+    {"scope": "demat", "source_ref": "12345678/22222222", "date": "2026-04-06", "description": "FOOBAR-CR 99055667 CTRBO IN005006", "isin": "INE000C01034", "transaction_type": "Foobar", "quantity": "1.000", "units": null, "nav": null, "amount": null, "reference": "99055667"}
+  ],
+  "summary": {"asset_class_totals": {"Equity": "12000.00", "Mutual Funds Held in Demat Form": "4000.00", "Mutual Fund Folios": "13000.00"}, "grand_total": "29000.00"},
+  "legend": {"!!": "Unlisted security", "##": "Under Liquidation / Winding Up"},
+  "reconciliation": {
+    "portfolio_delta": "0.00", "portfolio_ok": true, "warnings": [],
+    "holdings": [
+      {"scope": "12345678/11111111", "reported_total": "3000.00", "computed_total": "3000.00", "delta": "0.00", "incomplete": false, "ok": true},
+      {"scope": "12345678/22222222", "reported_total": "13000.00", "computed_total": "13000.00", "delta": "0.00", "incomplete": false, "ok": true},
+      {"scope": "10000001", "reported_total": "6000.00", "computed_total": "6000.00", "delta": "0.00", "incomplete": false, "ok": true},
+      {"scope": "10000002", "reported_total": "7000.00", "computed_total": "7000.00", "delta": "0.00", "incomplete": false, "ok": true}
+    ]
+  }
+}
